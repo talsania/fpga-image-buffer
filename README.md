@@ -84,7 +84,7 @@ Implemented FSM to parse multi-byte packets containing Command, Address, and Col
 ### Stage 5: Integration & Testing
 Completed integration of all modules. Python image uploader script successfully streams image data via UART. Full data path verified: PC → UART → Protocol Parser → BRAM → VGA → Monitor. Full-resolution image rendering confirmed at 640x480.
 
-![Design Timing Summary](src="https://github.com/user-attachments/assets/f9f2b3f3-f9b5-40ce-8252-88ab88b77ce5)
+![Design Timing Summary](https://github.com/user-attachments/assets/f9f2b3f3-f9b5-40ce-8252-88ab88b77ce5)
 *Vivado timing analysis showing all timing constraints met (WNS: 5.612ns, WHS: 0.106ns)*
 
 ### Stage 6: Address Counter & Stream Mode [in progress]

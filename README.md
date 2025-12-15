@@ -1,7 +1,6 @@
 # FPGA UART-to-VGA Framebuffer Controller
 
-**Platform:** Digilent Nexys A7-100T (Artix-7)
-
+**Platform:** [Digilent Nexys A7](https://digilent.com/reference/programmable-logic/nexys-a7/reference-manual) (Artix-7 100T)
 
 **Language:** Verilog HDL
 
@@ -11,25 +10,48 @@
 
 This project implements a hardware-based VGA display controller backed by FPGA Block RAM (BRAM). The system is designed to receive image data from a PC via UART (Universal Asynchronous Receiver-Transmitter) and render it on a standard VGA monitor at 640x480 resolution. The design focuses on manual control of memory timing, clock domain management, and serial communication protocols without the use of soft-core processors.
 
+**Outcome:** PC sends image bytes → FPGA stores into BRAM → view via VGA
+
+## System Block Diagram
+
+```
+                    ┌───────────────────────────────┐
+                    │       TOP MODULE (top.v)      │
+                    │                               │
+ UART RX ──────────>│  uart_rx ──> uart_protocol    │
+ 115200             │     │          │              │
+                    │     └──> framebuffer_bram <┐  │
+                    │                │           │  │
+ 100MHz ───────────>│  clk_25 ──> vga_timing ────┘  │
+ Clock              │                │              │
+                    │                v              │
+                    └────────────────┼──────────────┘
+                                     │
+                                     v
+                                VGA Monitor
+                                640×480@60Hz
+```
+
 ### File Structure
 
 ```text
 project_root/
 ├── rtl/
-│   ├── top.v                 # Top-level wrapper
-│   ├── vga_timing.v          # VGA Sync signal generation
-│   ├── framebuffer_bram.v    # Dual-port BRAM memory controller
-│   ├── uart_rx.v             # UART Receiver module
-│   ├── uart_protocol.v       # Protocol handler (In Progress)
-│   └── clk_25.v              # Clock enable generator
+│   ├── top.v                 # Wrapper (set as top)
+│   ├── vga_timing.v          # H/V sync generation + pixel coordinates
+│   ├── framebuffer_bram.v    # Dual-port memory (Write: UART, Read: VGA)
+│   ├── uart_rx.v             # Serial receiver (115200 baud)
+│   ├── uart_protocol.v       # Packet parser (Command + Address + Color)
+│   └── clk_25.v              # Clock enable generator (25MHz from 100MHz)
 ├── constraints/
 │   └── nexys_a7.xdc          # Pin mappings for Nexys A7
 ├── sw/
-│   ├── test_uart.py          # Python script for UART LED testing
-│   └── image_uploader.py     # Image processing and upload script
+│   └── draw_pixels_script.py # script for testing/fun
 └── sim/
     └── tb_vga.v              # Testbench for VGA timing
 ```
+
+**Note:** `draw_pixels_script.py` is an AI-generated experimental script for pixel manipulation and testing purposes. This is included for exploration and experimentation with the framebuffer interface.
 
 ## System Architecture
 
@@ -41,41 +63,40 @@ The design operates on a single synchronous 100MHz system clock domain.
 
 ## Implementation Roadmap & Status
 
-### Phase 1: VGA Signal Generation
+### Stage 1: VGA Signal Generation
+Implemented `clk_25.v` for clock enable generation and `vga_timing.v` for HSync/VSync signals. Verified with color-bar test pattern on physical monitor.
 
-The initial phase focused on generating industry-standard VGA timing signals for a 640x480 @ 60Hz display.
-* **Clock Enable:** Implemented `clk_25.v` to generate a synchronous enable pulse from the 100MHz system clock.
-* **Timing Logic:** Developed `vga_timing.v` to handle Horizontal Sync (HSync) and Vertical Sync (VSync) generation.
-* **Verification:** Visual confirmation using a color-bar test pattern displayed on a physical monitor.
+![output example - first 16 tiles (topleft corner)](https://github.com/user-attachments/assets/3845d1e4-9e85-4456-b26b-c31ae87eb266)
+*Rainbow tile test pattern displayed on monitor (top-left corner, first 16 tiles)*
 
-### Phase 2: Dual-Port BRAM Framebuffer
+### Stage 2: Dual-Port BRAM Framebuffer
+Implemented `framebuffer_bram.v` with independent Read/Write ports. Verified BRAM inference in Vivado (3 Block RAM Tiles used). Validated with pre-initialized rainbow tile pattern.
 
-This phase introduced onboard memory to store pixel data, replacing the static test pattern.
-* **Dual-Port Configuration:** Implemented `framebuffer_bram.v` with independent Read (VGA) and Write (Test Logic) ports.
-* **Memory Inference Verification:**
-    * The code was optimized to ensure Vivado inferred Block RAM (BRAM) rather than Distributed RAM (LUTs).
-    * **Utilization Check:** Verified via the Vivado *Report Utilization* tool that "Block RAM Tile" usage was non-zero and within the device limits (0-9 blocks for initial testing).
-* **Test Pattern:** Validated by pre-initializing BRAM with a tile-based rainbow pattern and verifying the output on the monitor.
+![BRAM Utilization](https://github.com/user-attachments/assets/6d22eeb8-751f-4c87-85a4-3c38ee22b05c)
+*Vivado utilization report showing 3 Block RAM Tiles (2.22% utilization)*
 
-### Phase 3: UART Receiver Module
+### Stage 3: UART Receiver Module
+Implemented `uart_rx.v` with 115200 baud rate, 868 clock cycle divider. FSM: IDLE → START → DATA[0:7] → STOP. Outputs 8-bit data byte and valid strobe. Verified with Python test script sending 0xAA, 0x55, 0xFF to LED counters.
 
-The serial communication interface was implemented to allow external data input.
-* **Module:** `uart_rx.v`
-* **Specifications:**
-    * Baud Rate: 115200
-    * Clock Divider: 868 clock cycles per bit (100MHz base clock).
-* **State Machine Implementation:**
-    * FSM Path: `IDLE` -> `START` -> `DATA[0:7]` -> `STOP`.
-* **Interface:** Outputs 8-bit data byte (`o_rx_byte`) and a data valid strobe (`o_rx_dv`).
-* **Verification:** Tested using a Python script to send bytes (0xAA, 0x55, 0xFF) and observing binary counters on the FPGA LEDs.
+### Stage 4: UART Protocol Handler
+Implemented FSM to parse multi-byte packets containing Command, Address, and Color Data. Protocol handler controls framebuffer write port based on received packets.
 
-### Phase 4: UART Protocol Handler [ongoing]
+### Stage 5: Integration & Testing
+Completed integration of all modules. Python image uploader script successfully streams image data via UART. Full data path verified: PC → UART → Protocol Parser → BRAM → VGA → Monitor. Full-resolution image rendering confirmed at 640x480.
 
-The next phase involves creating a finite state machine to interpret the raw bytes received from the UART module.
-* **Goal:** Parse multi-byte packets to control framebuffer writing.
-* **Planned Protocol:** Packet structure containing Command, Address, and Color Data.
+![Design Timing Summary](src="https://github.com/user-attachments/assets/f9f2b3f3-f9b5-40ce-8252-88ab88b77ce5)
+*Vivado timing analysis showing all timing constraints met (WNS: 5.612ns, WHS: 0.106ns)*
 
-## Challenges i faced till now
+### Stage 6: Address Counter & Stream Mode [in progress]
+Implementing auto-increment address counter for faster sequential uploads. Stream protocol format: `[0x03][DATA_H][DATA_L][DATA_H][DATA_L]...` eliminates per-pixel address overhead. Target: Reduce upload time from approximately 2s to 0.8s for full frame updates.
+
+### Stage 7: Image Upload Script [in progress]
+Developing Python script to convert JPEG/PNG images to 80x60 tile format with automatic 12-bit RGB color quantization. Features include progress bar, upload verification, and error handling. Goal: Enable direct photo display on VGA monitor.
+
+### Stage 8: Performance Optimization [planned]
+Performance enhancements including increased baud rate (115200 → 921600), burst write mode for multiple tiles per packet, and evaluation of hardware compression support for reduced transmission time.
+
+## Challenges I Faced...
 
 **Fabric Clock vs. Clock Enable**
 Early iterations used a generated clock signal for the 25MHz VGA logic. This caused routing skew and signal jitter, resulting in monitor sync failures. The design was refactored to use a Clock Enable signal on the global 100MHz clock network, resolving the stability issues.
@@ -83,7 +104,7 @@ Early iterations used a generated clock signal for the 25MHz VGA logic. This cau
 **BRAM Inference**
 Vivado Synthesis initially inferred Distributed RAM (LUTs) due to ambiguous read logic in the Verilog code. The memory module was refactored to explicitly define synchronous read operations, forcing the tool to utilize the dedicated BRAM resources.
 
-## How to Build
+## Build Guide
 
 1.  Open Xilinx Vivado.
 2.  Create a new RTL Project targeting the Nexys A7-100T.

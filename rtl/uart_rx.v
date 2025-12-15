@@ -7,7 +7,7 @@
 // Description: 
 // UART receiver with proper reset and metastability protection
 // Revision:
-// Revision 0.01 - File Created
+// Revision 0.01 - Modified File from previous project
 // Revision 0.02 - Updated for 115200 baud at 100 MHz clock
 //////////////////////////////////////////////////////////////////////////////////
 

@@ -87,16 +87,18 @@ Completed integration of all modules. Python image uploader script successfully 
 ![Design Timing Summary](https://github.com/user-attachments/assets/f9f2b3f3-f9b5-40ce-8252-88ab88b77ce5)
 *Vivado timing analysis showing all timing constraints met (WNS: 5.612ns, WHS: 0.106ns)*
 
-### Stage 6: Address Counter & Stream Mode [in progress]
+### [Planned stages ahead]
+
+### Stage 6: Address Counter & Stream Mode
 Implementing auto-increment address counter for faster sequential uploads. Stream protocol format: `[0x03][DATA_H][DATA_L][DATA_H][DATA_L]...` eliminates per-pixel address overhead. Target: Reduce upload time from approximately 2s to 0.8s for full frame updates.
 
-### Stage 7: Image Upload Script [in progress]
+### Stage 7: Image Upload Script
 Developing Python script to convert JPEG/PNG images to 80x60 tile format with automatic 12-bit RGB color quantization. Features include progress bar, upload verification, and error handling. Goal: Enable direct photo display on VGA monitor.
 
-### Stage 8: Performance Optimization [planned]
+### Stage 8: Performance Optimization
 Performance enhancements including increased baud rate (115200 → 921600), burst write mode for multiple tiles per packet, and evaluation of hardware compression support for reduced transmission time.
 
-## Challenges I Faced...
+## Notes...
 
 **Fabric Clock vs. Clock Enable**
 Early iterations used a generated clock signal for the 25MHz VGA logic. This caused routing skew and signal jitter, resulting in monitor sync failures. The design was refactored to use a Clock Enable signal on the global 100MHz clock network, resolving the stability issues.
